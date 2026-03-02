@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CharCheck — Text Analyzer</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#080808;--fg:#e8e8e4;--dim:#4a4a4a;--border:#1e1e1e;--font:'Space Mono',monospace;--ease:cubic-bezier(.16,1,.3,1);--back:cubic-bezier(.34,1.56,.64,1)}
+html,body{width:100%;min-height:100%;background:var(--bg);color:var(--fg);font-family:var(--font);overflow-x:hidden;cursor:none}
+
+#cur{position:fixed;width:7px;height:7px;background:var(--fg);border-radius:50%;pointer-events:none;z-index:9999;transform:translate(-50%,-50%);mix-blend-mode:difference;transition:width .2s,height .2s}
+#cur.h{width:14px;height:14px}
+#cur-ring{position:fixed;width:30px;height:30px;border:1px solid rgba(232,232,228,.4);border-radius:50%;pointer-events:none;z-index:9998;transform:translate(-50%,-50%);transition:width .35s var(--back),height .35s var(--back)}
+#cur-ring.h{width:56px;height:56px;opacity:.3}
+.rip{position:fixed;border-radius:50%;background:rgba(232,232,228,.08);pointer-events:none;z-index:9997;transform:translate(-50%,-50%) scale(0);animation:rip .6s var(--ease) forwards}
+@keyframes rip{to{transform:translate(-50%,-50%) scale(1);opacity:0}}
+
+#fog{position:fixed;top:0;left:0;width:100%;height:100%;z-index:0;pointer-events:none}
+#app{position:relative;z-index:1;min-height:100vh;padding-bottom:100px}
+
+header{padding:36px 60px 0;display:flex;justify-content:space-between;align-items:center}
+.logo{font-size:14px;font-weight:700;letter-spacing:-.01em}
+.logo span{color:var(--dim);font-weight:400;font-size:12px}
+.tagline{font-size:9px;letter-spacing:.2em;color:var(--dim);text-transform:uppercase}
+
+.hero{padding:52px 60px 44px;border-bottom:1px solid var(--border)}
+.hero h1{font-size:clamp(36px,5.5vw,76px);font-weight:700;letter-spacing:-.03em;line-height:.92;margin-bottom:18px}
+.hero h1 .ln{overflow:hidden;display:block}
+.hero h1 .ln span{display:block;animation:su .9s var(--ease) both}
+.hero h1 .ln:nth-child(1) span{animation-delay:.1s}
+.hero h1 .ln:nth-child(2) span{animation-delay:.22s}
+.hero p{font-size:12px;color:var(--dim);line-height:2;max-width:500px;margin-top:16px}
+
+@keyframes su{from{opacity:0;transform:translateY(100%)}to{opacity:1;transform:translateY(0)}}
+
+.panel{padding:52px 60px;animation:fadeUp .5s var(--ease)}
+@keyframes fadeUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+
+.tool-grid{display:grid;grid-template-columns:1fr 320px;gap:52px;align-items:start}
+@media(max-width:900px){.tool-grid{grid-template-columns:1fr}}
+
+.label{font-size:9px;letter-spacing:.22em;color:var(--dim);text-transform:uppercase;margin-bottom:18px;display:block}
+
+textarea{background:none;border:1px solid var(--border);color:var(--fg);font-family:var(--font);font-size:12px;padding:20px;width:100%;outline:none;transition:border-color .3s;cursor:none;letter-spacing:.03em;resize:vertical;min-height:280px;line-height:1.8}
+textarea:focus{border-color:rgba(232,232,228,.4)}
+
+.stats-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:24px}
+.stat-box{border:1px solid var(--border);padding:16px;background:rgba(255,255,255,.01)}
+.stat-val{font-size:28px;font-weight:700;letter-spacing:-.02em;margin-bottom:4px}
+.stat-label{font-size:9px;color:var(--dim);letter-spacing:.1em;text-transform:uppercase}
+
+.action-row{display:flex;gap:12px;margin-bottom:24px;flex-wrap:wrap}
+button{background:none;border:1px solid var(--border);color:var(--dim);font-family:var(--font);font-size:10px;letter-spacing:.12em;padding:12px 20px;cursor:none;transition:border-color .3s,color .3s;text-transform:uppercase}
+button:hover{border-color:var(--fg);color:var(--fg)}
+
+.code-out{background:rgba(255,255,255,.025);border:1px solid var(--border);padding:16px 18px;font-size:11px;letter-spacing:.03em;line-height:1.9;color:rgba(232,232,228,.65);word-break:break-all;position:relative;font-family:var(--font);min-height:56px;margin-top:20px;white-space:pre-wrap}
+.copy-btn{position:absolute;top:10px;right:10px;background:none;border:1px solid var(--border);color:var(--dim);font-family:var(--font);font-size:9px;letter-spacing:.12em;padding:5px 12px;cursor:none;transition:border-color .3s,color .3s;text-transform:uppercase}
+.copy-btn:hover{border-color:var(--fg);color:var(--fg)}
+.copy-btn.ok{border-color:#3ddc84;color:#3ddc84}
+
+.freq-list{max-height:200px;overflow-y:auto;border:1px solid var(--border);padding:12px;background:rgba(255,255,255,.01)}
+.freq-row{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border);font-size:11px}
+.freq-row:last-child{border-bottom:none}
+.freq-char{color:var(--fg);font-weight:700;width:30px}
+.freq-bar{flex:1;height:4px;background:var(--border);margin:0 12px;position:relative;top:6px}
+.freq-fill{height:100%;background:var(--fg);transition:width .3s var(--ease)}
+.freq-count{color:var(--dim);width:40px;text-align:right}
+
+.case-options{margin-top:20px}
+.case-btn{display:block;width:100%;text-align:left;margin-bottom:8px}
+
+@media(max-width:768px){header,.hero,.panel{padding-left:24px;padding-right:24px}}
+</style>
+</head>
+<body>
+<canvas id="fog"></canvas>
+<div id="cur"></div>
+<div id="cur-ring"></div>
+
+<div id="app">
+  <header>
+    <div class="logo">CharCheck <span>/ Analyzer</span></div>
+    <div class="tagline">Count · Transform · Inspect</div>
+  </header>
+
+  <div class="hero">
+    <h1>
+      <span class="ln"><span>Analyze</span></span>
+      <span class="ln"><span>Text.</span></span>
+    </h1>
+    <p>Real-time character counting, word frequency analysis, and text transformation. Essential for writing, coding, and content creation limits.</p>
+  </div>
+
+  <div class="panel">
+    <div class="tool-grid">
+      <div>
+        <span class="label">Input Text</span>
+        <textarea id="input" placeholder="Type or paste text here..."></textarea>
+        
+        <div class="action-row">
+          <button id="clear">Clear</button>
+          <button id="trim">Trim Whitespace</button>
+          <button id="remove-lines">Remove Line Breaks</button>
+        </div>
+        
+        <div class="code-out">
+          <button class="copy-btn" id="copy-text">Copy Text</button>
+          <span id="preview">Start typing...</span>
+        </div>
+      </div>
+      
+      <div>
+        <span class="label">Statistics</span>
+        <div class="stats-grid">
+          <div class="stat-box">
+            <div class="stat-val" id="chars">0</div>
+            <div class="stat-label">Characters</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-val" id="words">0</div>
+            <div class="stat-label">Words</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-val" id="lines">0</div>
+            <div class="stat-label">Lines</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-val" id="spaces">0</div>
+            <div class="stat-label">Spaces</div>
+          </div>
+        </div>
+        
+        <span class="label">Character Frequency</span>
+        <div class="freq-list" id="freq">
+          <div style="color:var(--dim);font-size:11px;padding:20px;text-align:center">Type to see frequency</div>
+        </div>
+        
+        <span class="label" style="margin-top:24px">Transform</span>
+        <div class="case-options">
+          <button class="case-btn" id="upper">UPPERCASE</button>
+          <button class="case-btn" id="lower">lowercase</button>
+          <button class="case-btn" id="title">Title Case</button>
+          <button class="case-btn" id="camel">camelCase</button>
+          <button class="case-btn" id="kebab">kebab-case</button>
+          <button class="case-btn" id="snake">snake_case</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// Cursor + Fog
+const cur=document.getElementById('cur'),ring=document.getElementById('cur-ring');
+let cx=0,cy=0,rx=0,ry=0;
+document.addEventListener('mousemove',e=>{cx=e.clientX;cy=e.clientY;cur.style.left=cx+'px';cur.style.top=cy+'px';});
+(function ra(){rx+=(cx-rx)*.11;ry+=(cy-ry)*.11;ring.style.left=rx+'px';ring.style.top=ry+'px';requestAnimationFrame(ra);})();
+const ov=()=>{cur.classList.add('h');ring.classList.add('h')};
+const ou=()=>{cur.classList.remove('h');ring.classList.remove('h')};
+const rc=()=>document.querySelectorAll('button,textarea').forEach(el=>{el.addEventListener('mouseenter',ov);el.addEventListener('mouseleave',ou);});
+rc(); new MutationObserver(rc).observe(document.body,{childList:true,subtree:true});
+document.addEventListener('click',e=>{const d=document.createElement('div');d.className='rip';d.style.cssText=`width:70px;height:70px;left:${e.clientX}px;top:${e.clientY}px`;document.body.appendChild(d);setTimeout(()=>d.remove(),600);});
+
+const C=document.getElementById('fog'),ctx=C.getContext('2d');
+let W,H,mx=.5,my=.5,tmx=.5,tmy=.5,fr=0;
+const rsz=()=>{W=C.width=window.innerWidth;H=C.height=window.innerHeight;};
+rsz(); window.addEventListener('resize',rsz);
+document.addEventListener('mousemove',e=>{tmx=e.clientX/W;tmy=e.clientY/H;});
+const B=Array.from({length:6},(_,i)=>({phase:(i/6)*Math.PI*2,spd:.05+i*.006,cx:.15+(i/5)*.7,cy:.1+(i/5)*.8,orx:.2+(i%3)*.05,ory:.15+(i%2)*.1,size:.28+(i%3)*.08,alpha:.042+(i%3)*.01}));
+const P=Array.from({length:45},()=>({x:Math.random()*1920,y:Math.random()*1080,vx:(Math.random()-.5)*.14,vy:(Math.random()-.5)*.11,r:Math.random()*1.3+.3,a:Math.random()*.14+.03}));
+(function draw(){requestAnimationFrame(draw);if(++fr%2!==0)return;
+  mx+=(tmx-mx)*.04;my+=(tmy-my)*.04;ctx.clearRect(0,0,W,H);
+  for(const b of B){const bx=(b.cx+Math.sin(fr*.0013+b.phase)*b.orx)*W,by=(b.cy+Math.cos(fr*.001*.8+b.phase)*b.ory)*H,br=W*b.size*(1+.05*Math.sin(fr*.0002+b.phase)),g=ctx.createRadialGradient(bx,by,0,bx,by,br);g.addColorStop(0,`rgba(210,210,200,${b.alpha})`);g.addColorStop(.5,`rgba(200,200,190,${b.alpha*.28})`);g.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);}
+  for(const p of P){p.x+=p.vx;p.y+=p.vy;if(p.x<0)p.x=W;if(p.x>W)p.x=0;if(p.y<0)p.y=H;if(p.y>H)p.y=0;const dx=mx*W-p.x,dy=my*H-p.y,d=Math.sqrt(dx*dx+dy*dy);if(d<160){p.vx+=dx/d*.007;p.vy+=dy/d*.007;}p.vx*=.99;p.vy*=.99;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fillStyle=`rgba(220,220,210,${p.a})`;ctx.fill();}
+  const gx=mx*W,gy=my*H,g1=ctx.createRadialGradient(gx,gy,0,gx,gy,W*.24);g1.addColorStop(0,'rgba(230,230,220,0.08)');g1.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=g1;ctx.fillRect(0,0,W,H);
+  const v=ctx.createRadialGradient(W/2,H/2,H*.15,W/2,H/2,H*.85);v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(0,0,0,0.75)');ctx.fillStyle=v;ctx.fillRect(0,0,W,H);
+})();
+
+// Analyzer Logic
+const input=document.getElementById('input');
+
+function analyze(){
+  const text=input.value;
+  
+  // Basic stats
+  document.getElementById('chars').textContent=text.length;
+  document.getElementById('words').textContent=text.trim()?text.trim().split(/\s+/).length:0;
+  document.getElementById('lines').textContent=text.split('\n').length;
+  document.getElementById('spaces').textContent=(text.match(/\s/g)||[]).length;
+  
+  // Frequency
+  const freq={};
+  for(const char of text.toLowerCase()){
+    if(char.match(/[a-z0-9]/)){
+      freq[char]=(freq[char]||0)+1;
+    }
+  }
+  const sorted=Object.entries(freq).sort((a,b)=>b[1]-a[1]).slice(0,10);
+  const max=sorted[0]?.[1]||1;
+  
+  const freqDiv=document.getElementById('freq');
+  if(sorted.length===0){
+    freqDiv.innerHTML='<div style="color:var(--dim);font-size:11px;padding:20px;text-align:center">Type to see frequency</div>';
+  }else{
+    freqDiv.innerHTML=sorted.map(([char,count])=>{
+      const pct=(count/max)*100;
+      return `<div class="freq-row">
+        <span class="freq-char">${char}</span>
+        <div class="freq-bar"><div class="freq-fill" style="width:${pct}%"></div></div>
+        <span class="freq-count">${count}</span>
+      </div>`;
+    }).join('');
+  }
+  
+  document.getElementById('preview').textContent=text||'Start typing...';
+}
+
+input.addEventListener('input',analyze);
+
+// Actions
+document.getElementById('clear').addEventListener('click',()=>{
+  input.value='';
+  analyze();
+});
+
+document.getElementById('trim').addEventListener('click',()=>{
+  input.value=input.value.trim().replace(/\s+/g,' ');
+  analyze();
+});
+
+document.getElementById('remove-lines').addEventListener('click',()=>{
+  input.value=input.value.replace(/\n/g,' ');
+  analyze();
+});
+
+// Case transforms
+document.getElementById('upper').addEventListener('click',()=>{
+  input.value=input.value.toUpperCase();
+  analyze();
+});
+
+document.getElementById('lower').addEventListener('click',()=>{
+  input.value=input.value.toLowerCase();
+  analyze();
+});
+
+document.getElementById('title').addEventListener('click',()=>{
+  input.value=input.value.toLowerCase().replace(/\b\w/g,c=>c.toUpperCase());
+  analyze();
+});
+
+document.getElementById('camel').addEventListener('click',()=>{
+  input.value=input.value.toLowerCase().replace(/[^a-z0-9]+(.)/g,(m,c)=>c.toUpperCase());
+  analyze();
+});
+
+document.getElementById('kebab').addEventListener('click',()=>{
+  input.value=input.value.toLowerCase().replace(/\s+/g,'-').replace(/[^a-z0-9-]/g,'');
+  analyze();
+});
+
+document.getElementById('snake').addEventListener('click',()=>{
+  input.value=input.value.toLowerCase().replace(/\s+/g,'_').replace(/[^a-z0-9_]/g,'');
+  analyze();
+});
+
+document.getElementById('copy-text').addEventListener('click',()=>{
+  navigator.clipboard.writeText(input.value).then(()=>{
+    const b=document.getElementById('copy-text');
+    b.textContent='✓ Copied';b.classList.add('ok');
+    setTimeout(()=>{b.textContent='Copy Text';b.classList.remove('ok');},2000);
+  });
+});
+</script>
+</body>
+</html>
